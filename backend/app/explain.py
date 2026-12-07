@@ -113,14 +113,18 @@ def explain(
 
 def _summary(measure_no, chord, beats, earned, possible, applied, missed, alternative) -> str:
     parts = []
-    strong = [f"{b['note'][0]} (beat {b['beat']})" for b in beats if b["in_chord"] and b["beat_strength"] == "strong"]
-    weak = [f"{b['note'][0]} (beat {b['beat']})" for b in beats if b["in_chord"] and b["beat_strength"] == "weak"]
+    strong = [f"{b['note'][0]} (beat {b['beat']})" for b in beats if b["in_chord"]
+              and b["beat_strength"] == "strong"]
+    weak = [f"{b['note'][0]} (beat {b['beat']})" for b in beats if b["in_chord"]
+            and b["beat_strength"] == "weak"]
     head = f"Measure {measure_no}: {chord.name} ({chord.roman}, {chord.quality}, {chord.function} function)."
     parts.append(head)
     if strong:
-        parts.append(f"It supports the strong-beat note{'s' if len(strong) > 1 else ''} {_join(strong)}.")
+        parts.append(
+            f"It supports the strong-beat note{'s' if len(strong) > 1 else ''} {_join(strong)}.")
     else:
-        parts.append("None of the strong-beat notes are in this chord, so the choice is driven by other rules.")
+        parts.append(
+            "None of the strong-beat notes are in this chord, so the choice is driven by other rules.")
     if weak:
         parts.append(f"It also contains {_join(weak)}.")
     parts.append(f"Melody fit: {earned} of {possible} beat-weighted points.")
@@ -130,18 +134,23 @@ def _summary(measure_no, chord, beats, earned, possible, applied, missed, altern
             continue
         where = f"{b['note'][0]} on beat {b['beat']}"
         if b["role"] == "passing tone":
-            parts.append(f"{where} is a passing tone between {b['prev_note'][0]} and {b['next_note'][0]}, so it does not need to be in the chord.")
+            parts.append(
+                f"{where} is a passing tone between {b['prev_note'][0]} and {b['next_note'][0]}, so it does not need to be in the chord.")
         elif b["role"] == "neighbor tone":
-            parts.append(f"{where} is a neighbor tone that steps away from {b['prev_note'][0]} and back, so it does not need to be in the chord.")
+            parts.append(
+                f"{where} is a neighbor tone that steps away from {b['prev_note'][0]} and back, so it does not need to be in the chord.")
         elif b["beat_strength"] == "weak":
-            parts.append(f"{where} is a non-chord tone on a weak beat, which costs only {b['weight']} point.")
+            parts.append(
+                f"{where} is a non-chord tone on a weak beat, which costs only {b['weight']} point.")
         else:
-            parts.append(f"{where} is a non-chord tone on a strong beat (cost {b['weight']} points), accepted because the alternatives scored lower overall.")
+            parts.append(
+                f"{where} is a non-chord tone on a strong beat (cost {b['weight']} points), accepted because no other chord scores higher overall.")
 
     for r in applied:
         parts.append(f"Rule satisfied (+{r['weight']}): {r['description']}.")
     for r in missed:
-        parts.append(f"Rule not satisfied (-{r['weight']}): {r['description']}.")
+        parts.append(
+            f"Rule not satisfied (-{r['weight']}): {r['description']}.")
 
     if alternative is not None:
         diff = alternative["score_difference"]
