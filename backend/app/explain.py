@@ -136,7 +136,7 @@ def _summary(measure_no, chord, beats, earned, possible, applied, missed, altern
         elif b["beat_strength"] == "weak":
             parts.append(f"{where} is a non-chord tone on a weak beat, which costs only {b['weight']} point.")
         else:
-            parts.append(f"{where} is a non-chord tone on a strong beat (cost {b['weight']} points), accepted because the alternatives scored lower overall.")
+            parts.append(f"{where} is a non-chord tone on a strong beat (cost {b['weight']} points), accepted because no other chord scores higher overall.")
 
     for r in applied:
         parts.append(f"Rule satisfied (+{r['weight']}): {r['description']}.")
