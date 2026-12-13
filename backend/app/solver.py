@@ -19,6 +19,8 @@ from . import music_theory as mt
 from . import rules as R
 
 
+# Each soft rule keeps its Z3 formula plus some metadata, so after solving we can
+# check it against the model and use it in the explanations / rule trace.
 @dataclass(eq=False)
 class SoftRule:
     id: str
@@ -36,7 +38,7 @@ class SoftRule:
 @dataclass
 class Encoding:
     optimizer: z3.Optimize
-    x: list[list[z3.BoolRef]]
+    x: list[list[z3.BoolRef]]  # x[m][c] is true when measure m uses chord c (both 0-based)
     rules: list[SoftRule] = field(default_factory=list)
 
 
@@ -71,18 +73,25 @@ def build_encoding(
     enc = Encoding(optimizer=opt, x=x)
 
     # ---- hard constraints: exactly one diatonic triad per measure
+    # PbEq = pseudo-Boolean equality: the number of true variables in x[m] must be exactly 1
     for m in range(mt.MEASURES):
         opt.add(z3.PbEq([(v, 1) for v in x[m]], 1))
 
+    # only used by best_alternatives(): forbid the chord we already picked for one measure
     if exclude is not None:
         em, ec = exclude
         opt.add(z3.Not(x[em][ec]))
 
+    # All scored rules go through here so we keep our own list of them for the explanations.
+    # They share id="harmony", which is the main objective Z3 optimizes first.
     def soft(rule: SoftRule) -> None:
         enc.rules.append(rule)
         opt.add_soft(rule.formula, rule.weight, id="harmony")
 
     # ---- soft: chord should contain the melody note, weighted by beat strength
+    # 16 rules (one per note). The formula is "one of the chords that has this note is picked".
+    # Missing a note on beat 1 costs 4 points but only 1 on a weak beat, which is what
+    # lets passing tones and other non-chord tones through.
     for m, measure in enumerate(measures):
         for b, note in enumerate(measure, start=1):
             letter = note[0]
@@ -104,6 +113,7 @@ def build_encoding(
             )
 
     # ---- soft: progression preferences between consecutive measures
+    # 9 preferences x 3 transitions (1->2, 2->3, 3->4) = 27 rules
     for m in range(mt.MEASURES - 1):
         for p in R.PROGRESSION_PREFERENCES:
             a = mt.CHORD_BY_ROMAN[p.from_roman].index
@@ -121,7 +131,7 @@ def build_encoding(
                 )
             )
 
-    # ---- soft: phrase-level rules
+    # ---- soft: phrase-level rules (start on I, end on I or V, avoid vii° in every measure)
     tonic = mt.CHORD_BY_ROMAN["I"].index
     dominant = mt.CHORD_BY_ROMAN["V"].index
     dim = mt.CHORD_BY_ROMAN["vii°"].index
@@ -183,16 +193,21 @@ class Solution:
     violated: list[SoftRule]
 
 
+# Solve once and read the answer back: the chord picked in each measure, plus which
+# soft rules hold in that model (that's where the score comes from).
 def solve(measures: list[list[str]], exclude: tuple[int, int] | None = None) -> Solution | None:
     enc = build_encoding(measures, exclude)
+    # check() on an Optimize runs the weighted MaxSAT search, not just a plain SAT check
     if enc.optimizer.check() != z3.sat:
         return None
     model = enc.optimizer.model()
+    # read off the one true variable per measure
     chord_indices = []
     for m in range(mt.MEASURES):
         chosen = [c for c in range(len(mt.CHORDS)) if z3.is_true(model.eval(enc.x[m][c], model_completion=True))]
         assert len(chosen) == 1, "hard constraint violated: exactly one chord per measure"
         chord_indices.append(chosen[0])
+    # evaluate every scored rule against the model to split them into satisfied / violated
     satisfied, violated = [], []
     for rule in enc.rules:
         (satisfied if z3.is_true(model.eval(rule.formula, model_completion=True)) else violated).append(rule)

@@ -1,5 +1,6 @@
 import type { Knowledge } from '../lib/types'
 
+// Shows what the reasoner knows (chords, weights, rules), straight from GET /api/knowledge.
 export function KnowledgePanel({ knowledge }: { knowledge: Knowledge }) {
   return (
     <details className="panel">
