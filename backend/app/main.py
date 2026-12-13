@@ -16,6 +16,8 @@ from .solver import best_alternatives, build_encoding, solve, validate_melody
 
 app = FastAPI(title="Harmonize Me API", version="1.0.0")
 
+# In dev the Vite proxy forwards /api to this server, so CORS is only a fallback
+# in case the frontend calls the API directly.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -67,13 +69,17 @@ def examples() -> list[dict]:
     return EXAMPLES
 
 
+# Main endpoint: validate the melody -> solve -> re-solve for next-best chords ->
+# build the chords, explanations, rule trace and stats for the UI.
 @app.post("/api/harmonize", response_model=HarmonizeResponse)
 def harmonize(req: HarmonizeRequest) -> dict:
+    # bad notes (sharps/flats, out of range, wrong count) come back as a 422 with a readable message
     try:
         melody = validate_melody(req.measures)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
+    # the timing covers the main solve plus the 4 re-solves for alternatives
     started = time.perf_counter()
     best = solve(melody)
     if best is None:  # cannot happen with the current rules, but never return a half answer
@@ -82,6 +88,7 @@ def harmonize(req: HarmonizeRequest) -> dict:
     solve_ms = (time.perf_counter() - started) * 1000
 
     enc = build_encoding(melody)  # only used for stats
+    # chord index -> everything the UI needs, including the notes to play
     chords = []
     for m, idx in enumerate(best.chord_indices):
         c = mt.CHORDS[idx]
@@ -96,6 +103,7 @@ def harmonize(req: HarmonizeRequest) -> dict:
                 "voicing": c.voicing(),
             }
         )
+    # every scored rule with whether it held, for the "Reasoning trace" panel
     satisfied_ids = {r.id for r in best.satisfied}
     trace = [
         {
@@ -115,6 +123,8 @@ def harmonize(req: HarmonizeRequest) -> dict:
         "total_score": best.score,
         "explanations": explain(melody, best, alternatives),
         "trace": trace,
+        # 28 variables (4 x 7), 4 hard constraints (1 per measure), 49 scored soft rules.
+        # The tie-breaker soft constraints aren't counted since they never affect the score.
         "stats": {
             "boolean_variables": mt.MEASURES * len(mt.CHORDS),
             "hard_constraints": len(enc.optimizer.assertions()),

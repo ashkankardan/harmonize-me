@@ -20,6 +20,7 @@ BEAT_LABELS: dict[int, str] = {
 }
 
 
+# A chord move from one measure to the next, and how much we reward it.
 @dataclass(frozen=True)
 class ProgressionPreference:
     from_roman: str

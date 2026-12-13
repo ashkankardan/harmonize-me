@@ -9,14 +9,16 @@ import { DEFAULT_RANGE, emptyMelody, fromMeasures, isComplete, SLOTS, toMeasures
 import type { Example, HarmonizeResponse, Knowledge, Melody, Note } from './lib/types'
 
 export default function App() {
+  // melody is a flat array of 16 slots (null = empty beat)
   const [melody, setMelody] = useState<Melody>(emptyMelody)
   const [result, setResult] = useState<HarmonizeResponse | null>(null)
   const [knowledge, setKnowledge] = useState<Knowledge | null>(null)
   const [examples, setExamples] = useState<Example[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [playingIndex, setPlayingIndex] = useState<number | null>(null)
+  const [playingIndex, setPlayingIndex] = useState<number | null>(null) // beat being played, for the highlight
 
+  // load the knowledge base and the example melodies once on start
   useEffect(() => {
     getKnowledge().then(setKnowledge).catch((e: Error) => setError(e.message))
     getExamples().then(setExamples).catch(() => undefined)
@@ -26,6 +28,7 @@ export default function App() {
   const filled = melody.filter((n) => n !== null).length
   const complete = isComplete(melody)
 
+  // every melody change goes through here (cell click, load example, clear)
   const updateMelody = (next: Melody) => {
     stop()
     setPlayingIndex(null)
@@ -40,6 +43,7 @@ export default function App() {
     updateMelody(next)
   }
 
+  // send the 4 measures to the backend and show what comes back
   const handleHarmonize = async () => {
     if (!isComplete(melody)) return
     setLoading(true)
@@ -53,6 +57,7 @@ export default function App() {
     }
   }
 
+  // melody alone, or melody + chords once we have a result
   const handlePlay = (withChords: boolean) => {
     if (!isComplete(melody)) return
     play(melody, withChords && result ? result.chords : null, setPlayingIndex).catch((e: Error) =>
@@ -75,6 +80,7 @@ export default function App() {
         </p>
       </header>
 
+      {/* example melodies, clear, and the note counter */}
       <section className="toolbar">
         {examples.map((ex) => (
           <button key={ex.id} type="button" onClick={() => updateMelody(fromMeasures(ex.measures))} title={ex.description}>
@@ -98,6 +104,7 @@ export default function App() {
         onPreview={(n) => void previewNote(n)}
       />
 
+      {/* Harmonize is disabled until all 16 beats have a note */}
       <section className="toolbar">
         <button type="button" className="primary" disabled={!complete || loading} onClick={handleHarmonize}>
           {loading ? 'Harmonizing…' : 'Harmonize'}
@@ -120,6 +127,7 @@ export default function App() {
         </div>
       )}
 
+      {/* results: chord strip (colored by function), one card per measure, full rule trace */}
       {result && (
         <>
           <section className="progression">

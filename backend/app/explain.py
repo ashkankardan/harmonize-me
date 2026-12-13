@@ -23,8 +23,10 @@ def classify_note(flat: list[str], i: int, in_chord: bool) -> str:
     prev = mt.diatonic_position(flat[i - 1]) if i > 0 else None
     nxt = mt.diatonic_position(flat[i + 1]) if i + 1 < len(flat) else None
     if prev is not None and nxt is not None:
+        # passing tone: step in and step out in the same direction, e.g. E F G
         if abs(cur - prev) == 1 and abs(nxt - cur) == 1 and (cur - prev) == (nxt - cur):
             return "passing tone"
+        # neighbor tone: step away and come right back, e.g. E F E
         if abs(cur - prev) == 1 and nxt == prev:
             return "neighbor tone"
     return "non-chord tone"
@@ -36,13 +38,17 @@ def _join(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+# One explanation per measure: what each beat is doing, melody-fit points, which
+# phrase/progression rules fired, the next-best chord, and a short summary.
 def explain(
     measures: list[list[str]],
     solution: Solution,
     alternatives: list[tuple[int, int] | None],
 ) -> list[dict]:
+    # melody as one list of 16 notes, so we can look at neighbors across bar lines
     flat = _flat_melody(measures)
     satisfied_ids = {r.id for r in solution.satisfied}
+    # group every evaluated rule by the measure it belongs to
     by_measure: dict[int, list[SoftRule]] = {}
     for r in solution.satisfied + solution.violated:
         by_measure.setdefault(r.measure, []).append(r)
@@ -51,6 +57,7 @@ def explain(
     for m, chord_idx in enumerate(solution.chord_indices):
         chord = mt.CHORDS[chord_idx]
         measure_no = m + 1
+        # beat by beat: is the note in the chord, how much it's worth, and its role
         beats = []
         earned = possible = 0
         for b, note in enumerate(measures[m], start=1):
@@ -74,6 +81,9 @@ def explain(
                 }
             )
 
+        # Melody-fit rules are already covered by the beat table, so only list the
+        # progression and phrase rules here. Missed progressions are left out on purpose,
+        # most of them are false in any answer so listing them would just be noise.
         rules_here = by_measure.get(measure_no, [])
         applied = [
             {"id": r.id, "description": r.description, "weight": r.weight}
@@ -86,6 +96,7 @@ def explain(
             if r.kind in ("start", "end", "avoid_dim") and r.id not in satisfied_ids
         ]
 
+        # next-best chord from the re-solve in best_alternatives(), and how far behind it is
         alt = alternatives[m]
         alternative = None
         if alt is not None:
@@ -111,6 +122,8 @@ def explain(
     return out
 
 
+# Turns the facts above into a few sentences. It's fixed templates filled in with
+# the data, nothing is generated.
 def _summary(measure_no, chord, beats, earned, possible, applied, missed, alternative) -> str:
     parts = []
     strong = [f"{b['note'][0]} (beat {b['beat']})" for b in beats if b["in_chord"]

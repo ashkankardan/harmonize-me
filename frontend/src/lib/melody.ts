@@ -1,5 +1,8 @@
 import type { Melody, Note } from './types'
 
+// Helpers for the melody. The UI keeps it as 16 slots (index = measure * 4 + beat - 1),
+// the API wants 4 lists of 4 notes, so these convert between the two.
+
 export const MEASURES = 4
 export const BEATS = 4
 export const SLOTS = MEASURES * BEATS
