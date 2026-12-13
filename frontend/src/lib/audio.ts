@@ -8,6 +8,8 @@ const MEASURE = QUARTER * 4
 let melodySynth: Tone.Synth | null = null
 let chordSynth: Tone.PolySynth | null = null
 
+// Two synths: a triangle wave for the melody and a quieter sine pad for the chords.
+// Created on first use so nothing touches the audio context before the user clicks.
 function synths() {
   if (!melodySynth) {
     melodySynth = new Tone.Synth({
@@ -59,6 +61,7 @@ export async function play(
   const draw = Tone.getDraw()
   transport.bpm.value = BPM
 
+  // one melody note per beat, and move the highlight in the grid at the same time
   melody.forEach((note, i) => {
     transport.schedule((time) => {
       lead.triggerAttackRelease(note, QUARTER * 0.9, time)
@@ -66,12 +69,14 @@ export async function play(
     }, i * QUARTER)
   })
 
+  // one chord held for the whole measure
   chords?.forEach((chord, m) => {
     transport.schedule((time) => {
       pad.triggerAttackRelease(chord.voicing, MEASURE * 0.95, time)
     }, m * MEASURE)
   })
 
+  // after the last note: clear the highlight and stop
   transport.schedule((time) => {
     draw.schedule(() => onBeat(null), time)
     // stop on the next tick so this callback is not cancelled mid-flight

@@ -1,5 +1,6 @@
 import type { ChordOut, MeasureExplanation } from '../lib/types'
 
+// color for each note role in the beat table (passing and neighbor tones share one)
 const ROLE_CLASS: Record<string, string> = {
   'chord tone': 'role-chord',
   'passing tone': 'role-passing',
@@ -7,6 +8,7 @@ const ROLE_CLASS: Record<string, string> = {
   'non-chord tone': 'role-nct',
 }
 
+// One card per measure: summary, beat table, rules applied/missed, and the next-best chord.
 export function Explanations({ chords, explanations }: { chords: ChordOut[]; explanations: MeasureExplanation[] }) {
   return (
     <div className="explanations">

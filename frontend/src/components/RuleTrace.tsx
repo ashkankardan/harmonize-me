@@ -1,5 +1,6 @@
 import type { HarmonizeResponse } from '../lib/types'
 
+// Collapsible panel with the solver stats and every scored rule, satisfied or not.
 export function RuleTrace({ result }: { result: HarmonizeResponse }) {
   const satisfied = result.trace.filter((t) => t.satisfied).length
   return (
